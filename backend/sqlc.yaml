@@ -1,0 +1,69 @@
+version: "2"
+
+sql:
+  - engine: "postgresql"
+    # sqlc reads the golang-migrate files directly, so the generated code can
+    # never drift from the schema that actually ships.
+    schema: "migrations"
+
+    # Each feature owns its own queries.sql. They are listed explicitly rather
+    # than globbed so adding a feature is a deliberate, reviewable change.
+    queries:
+      - "internal/auth/queries.sql"
+      - "internal/category/queries.sql"
+      - "internal/product/queries.sql"
+      - "internal/bouquet/queries.sql"
+      - "internal/cart/queries.sql"
+      - "internal/order/queries.sql"
+      - "internal/review/queries.sql"
+      - "internal/settings/queries.sql"
+      - "internal/upload/queries.sql"
+      - "internal/city/queries.sql"
+      - "internal/notification/queries.sql"
+
+    gen:
+      go:
+        package: "db"
+        out: "internal/common/database/db"
+        sql_package: "pgx/v5"
+
+        # Querier lets feature services be unit-tested against a fake.
+        emit_interface: true
+        # :many returns [] rather than nil, so JSON encodes as [] not null.
+        emit_empty_slices: true
+        # Nullable columns become pointers instead of pgtype wrappers.
+        emit_pointers_for_null_types: true
+        # Generated rows are persistence models, not wire models; every
+        # feature maps them to its own DTOs before serialising.
+        emit_json_tags: false
+
+        overrides:
+          # google/uuid is far easier to work with than pgtype.UUID and is
+          # already a dependency via the rest of the stack.
+          - db_type: "uuid"
+            go_type: "github.com/google/uuid.UUID"
+          - db_type: "uuid"
+            nullable: true
+            go_type:
+              import: "github.com/google/uuid"
+              type: "UUID"
+              pointer: true
+
+          # Plain time.Time keeps handlers free of pgtype conversions.
+          - db_type: "timestamptz"
+            go_type: "time.Time"
+          - db_type: "timestamptz"
+            nullable: true
+            go_type:
+              import: "time"
+              type: "Time"
+              pointer: true
+
+          - db_type: "date"
+            go_type: "time.Time"
+          - db_type: "date"
+            nullable: true
+            go_type:
+              import: "time"
+              type: "Time"
+              pointer: true

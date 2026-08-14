@@ -1,0 +1,187 @@
+@import "tailwindcss";
+
+/* ---------------------------------------------------------------------------
+   Design tokens.
+
+   The palette is built around a botanical deep green and a dusty rose on warm
+   ivory — a florist's own materials rather than the blue-grey that makes most
+   shop templates look alike. Colours are OKLCH so that lightening or darkening
+   a shade keeps its perceived brightness, which sRGB hex does not.
+
+   There is no dark theme on purpose: a boutique's photography is shot on light
+   backgrounds, and a second palette would be a second thing to keep beautiful
+   for no demonstrated need.
+--------------------------------------------------------------------------- */
+
+@theme {
+  /* Surfaces. The page is plain white; cards sit on it as white too and are
+     separated by their border and shadow rather than by a tint, and
+     surface-muted stays the one grey used for placeholders, table hovers and
+     empty image slots. */
+  --color-background: oklch(1 0 0);
+  --color-surface: oklch(1 0 0);
+  --color-surface-muted: oklch(0.958 0.008 82);
+
+  /* Text */
+  --color-foreground: oklch(0.24 0.014 62);
+  --color-foreground-muted: oklch(0.5 0.012 62);
+  --color-foreground-subtle: oklch(0.63 0.01 62);
+
+  /* Brand: deep botanical green */
+  --color-primary: oklch(0.38 0.052 155);
+  --color-primary-hover: oklch(0.33 0.05 155);
+  --color-primary-soft: oklch(0.94 0.02 155);
+  --color-primary-foreground: oklch(0.985 0.006 85);
+
+  /* Accent: dusty rose, used sparingly for price, sale and hearts */
+  --color-accent: oklch(0.66 0.096 16);
+  --color-accent-hover: oklch(0.6 0.1 16);
+  --color-accent-soft: oklch(0.95 0.022 16);
+  --color-accent-foreground: oklch(0.99 0.004 85);
+
+  /* Feedback */
+  --color-success: oklch(0.55 0.1 152);
+  --color-success-soft: oklch(0.95 0.03 152);
+  --color-warning: oklch(0.72 0.13 75);
+  --color-warning-soft: oklch(0.96 0.04 75);
+  --color-danger: oklch(0.55 0.18 25);
+  --color-danger-soft: oklch(0.95 0.03 25);
+
+  /* Lines */
+  --color-border: oklch(0.9 0.008 80);
+  --color-border-strong: oklch(0.82 0.01 80);
+  --color-ring: oklch(0.38 0.052 155);
+
+  /* Type. Cormorant Garamond carries the boutique tone in headings; Inter
+     keeps body copy and the admin panel legible. Both ship Cyrillic, which
+     is non-negotiable for ru/kk. */
+  --font-sans: var(--font-inter), ui-sans-serif, system-ui, sans-serif;
+  --font-display: var(--font-cormorant), ui-serif, Georgia, serif;
+
+  /* A slightly wider scale than Tailwind's default: generous whitespace is
+     most of what separates a boutique from a marketplace. */
+  --spacing-18: 4.5rem;
+  --spacing-22: 5.5rem;
+  --spacing-30: 7.5rem;
+
+  --radius-card: 1rem;
+  --radius-pill: 999px;
+
+  /* Shadows are soft and warm rather than neutral grey, so they read as
+     light falling on paper instead of a drop shadow. */
+  --shadow-soft: 0 1px 2px oklch(0.24 0.014 62 / 0.04),
+    0 8px 24px oklch(0.24 0.014 62 / 0.06);
+  --shadow-lifted: 0 2px 4px oklch(0.24 0.014 62 / 0.05),
+    0 16px 40px oklch(0.24 0.014 62 / 0.1);
+
+  --ease-out-soft: cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+@layer base {
+  * {
+    border-color: var(--color-border);
+  }
+
+  html {
+    scroll-behavior: smooth;
+    /* Stops the layout shifting sideways when a page grows tall enough to
+       gain a scrollbar — very visible when navigating between short and long
+       catalog pages. */
+    scrollbar-gutter: stable;
+  }
+
+  body {
+    background-color: var(--color-background);
+    color: var(--color-foreground);
+    font-family: var(--font-sans);
+    -webkit-font-smoothing: antialiased;
+    text-rendering: optimizeLegibility;
+  }
+
+  h1,
+  h2,
+  h3,
+  h4 {
+    font-family: var(--font-display);
+    font-weight: 500;
+    letter-spacing: -0.015em;
+    /* Display type at large sizes needs tighter leading than body copy. */
+    line-height: 1.1;
+  }
+
+  /* A visible focus ring is the only way a keyboard user can tell where they
+     are; :focus-visible keeps it off mouse clicks. */
+  :focus-visible {
+    outline: 2px solid var(--color-ring);
+    outline-offset: 2px;
+  }
+
+  /* Respect a stated preference for less motion: the site leans on
+     transitions, and for some people they cause real discomfort. */
+  @media (prefers-reduced-motion: reduce) {
+    *,
+    *::before,
+    *::after {
+      animation-duration: 0.01ms !important;
+      animation-iteration-count: 1 !important;
+      transition-duration: 0.01ms !important;
+      scroll-behavior: auto !important;
+    }
+  }
+}
+
+@layer components {
+  /* The page gutter, used by every section so vertical rhythm and horizontal
+     alignment stay consistent without repeating the same four classes. */
+  .container-page {
+    width: 100%;
+    margin-inline: auto;
+    max-width: 80rem;
+    padding-inline: 1.25rem;
+  }
+
+  @media (min-width: 768px) {
+    .container-page {
+      padding-inline: 2rem;
+    }
+  }
+
+  /* Prevents a long product name or Kazakh compound word from overflowing a
+     card on narrow viewports. */
+  .text-balance-tight {
+    text-wrap: balance;
+    overflow-wrap: anywhere;
+  }
+}
+
+/* Radix reports the measured content height in these variables, which is what
+   lets an accordion animate open without JavaScript measuring each frame. */
+@keyframes accordion-down {
+  from {
+    height: 0;
+  }
+  to {
+    height: var(--radix-accordion-content-height);
+  }
+}
+
+@keyframes accordion-up {
+  from {
+    height: var(--radix-accordion-content-height);
+  }
+  to {
+    height: 0;
+  }
+}
+
+/* Product photography benefits from a subtle zoom on hover; isolating it in a
+   utility keeps the transition identical across every card that uses it. */
+@utility hover-zoom {
+  transition: transform 700ms var(--ease-out-soft);
+
+  @media (hover: hover) {
+    &:hover {
+      transform: scale(1.04);
+    }
+  }
+}

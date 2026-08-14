@@ -1,0 +1,116 @@
+version: "2"
+
+run:
+  timeout: 5m
+
+linters:
+  default: standard
+  disable:
+    # Every error returned across a package boundary should say where it came
+    # from, otherwise a stack-less Go error is untraceable. That intent lives
+    # on in errorlint and the explicit error wraps in the codebase; wrapcheck's
+    # blanket "wrap every external error" rule has too many false positives
+    # (io.Reader/io.Seeker, the health probe's http.Get, top-level run() error
+    # sinks) to be worth its noise.
+    - wrapcheck
+  enable:
+    # Unchecked errors are the most common source of silent failures in Go.
+    - errcheck
+    - govet
+    - ineffassign
+    - staticcheck
+    - unused
+
+    - errorlint
+
+    - bodyclose
+    - noctx
+    - rowserrcheck
+    - sqlclosecheck
+
+    # Security scanner: hardcoded credentials, weak crypto, unsafe file
+    # permissions, SQL built by concatenation.
+    - gosec
+
+    - misspell
+    - revive
+    - unconvert
+    - unparam
+    - nilerr
+    - contextcheck
+
+  settings:
+    errcheck:
+      # These are the writes that genuinely cannot be acted on: a response
+      # already committed, or a rollback on an aborted transaction.
+      exclude-functions:
+        - (net/http.ResponseWriter).Write
+        - (io.Closer).Close
+
+    gosec:
+      excludes:
+        # File paths in the storage layer are built from validated, generated
+        # components and checked against the storage root explicitly.
+        - G304
+        # Deliberate permission choices: uploaded files are served read-only to
+        # the web process, so the files are 0644 and their directories 0755.
+        - G301
+        - G302
+        # Error strings and a header name, not real secrets.
+        - G101
+        # Config and pagination values are bounded; the int->int32 narrowing
+        # cannot overflow.
+        - G115
+        # Cookies already set HttpOnly/Secure/SameSite; the scanner does not
+        # see through the values.
+        - G124
+        # The health probe always targets fixed 127.0.0.1, never a
+        # caller-supplied host.
+        - G704
+        # The multipart handler bounds the body with http.MaxBytesReader both
+        # in middleware and locally in Upload; the scanner's taint analysis
+        # cannot see through either and flags any ParseMultipartForm.
+        - G120
+
+    revive:
+      rules:
+        - name: exported
+          disabled: true
+
+  exclusions:
+    rules:
+      # Generated code is not ours to lint; the generator's style is fixed.
+      - path: internal/common/database/db/
+        linters:
+          - all
+
+      # Tests legitimately ignore errors in setup helpers and use long lines
+      # for table-driven cases.
+      - path: _test\.go
+        linters:
+          - errcheck
+          - gosec
+
+      # chi's RealIP and httprate's IP keying are deprecated upstream in favour
+      # of an explicit trusted-proxy configuration. The deployment sits behind
+      # a single TLS-terminating proxy that strips untrusted headers before the
+      # API sees them, so trusting X-Forwarded-For here is safe; migrating
+      # would require proxy-address configuration this topology does not have.
+      - linters:
+          - staticcheck
+        text: "RealIP is deprecated"
+      - linters:
+          - staticcheck
+        text: "KeyByRealIP is deprecated"
+      - linters:
+          - staticcheck
+        text: "httprate.Limit is deprecated"
+
+formatters:
+  enable:
+    - gofmt
+    - goimports
+  settings:
+    goimports:
+      local-prefixes:
+        - github.com/Madoha/gulder.kz/backend

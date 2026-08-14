@@ -1,0 +1,154 @@
+# Local development stack. One command brings up the whole application:
+#
+#   cp backend/.env.example backend/.env   # then set JWT_SECRET
+#   docker compose up --build
+#
+# Migrations run as a one-shot service that the API waits for, so the schema
+# is always current before the first request is served.
+
+name: gulder
+
+services:
+  postgres:
+    image: postgres:17-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:-gulder}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-gulder}
+      POSTGRES_DB: ${POSTGRES_DB:-gulder}
+      # Deterministic collation regardless of the host locale, so ORDER BY on
+      # Russian and Kazakh text sorts identically everywhere.
+      POSTGRES_INITDB_ARGS: "--locale=C.UTF-8 --encoding=UTF8"
+    ports:
+      # Published on 5433 so a Postgres already running on the host keeps 5432.
+      - "${POSTGRES_PORT:-5433}:5432"
+    volumes:
+      - postgres-data:/var/lib/postgresql/data
+    healthcheck:
+      # Dependent services wait for this, not merely for the container to
+      # start: Postgres accepts connections several seconds after boot.
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-gulder} -d ${POSTGRES_DB:-gulder}"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+      start_period: 10s
+
+  migrate:
+    image: migrate/migrate:v4.18.1
+    restart: "no"
+    depends_on:
+      postgres:
+        condition: service_healthy
+    volumes:
+      - ./backend/migrations:/migrations:ro
+    command:
+      - "-path=/migrations"
+      - "-database=postgres://${POSTGRES_USER:-gulder}:${POSTGRES_PASSWORD:-gulder}@postgres:5432/${POSTGRES_DB:-gulder}?sslmode=disable"
+      - "up"
+
+  api:
+    build:
+      context: ./backend
+      args:
+        VERSION: ${APP_VERSION:-dev}
+    restart: unless-stopped
+    depends_on:
+      postgres:
+        condition: service_healthy
+      migrate:
+        condition: service_completed_successfully
+    environment:
+      APP_ENV: ${APP_ENV:-development}
+      APP_BASE_URL: ${APP_BASE_URL:-http://localhost:8080}
+      HTTP_PORT: 8080
+      DATABASE_URL: postgres://${POSTGRES_USER:-gulder}:${POSTGRES_PASSWORD:-gulder}@postgres:5432/${POSTGRES_DB:-gulder}?sslmode=disable
+      JWT_SECRET: ${JWT_SECRET:?set JWT_SECRET in .env, minimum 32 characters}
+      STORAGE_LOCAL_PATH: /data/uploads
+      CORS_ALLOWED_ORIGINS: ${CORS_ALLOWED_ORIGINS:-http://localhost:3001}
+      TELEGRAM_BOT_TOKEN: ${TELEGRAM_BOT_TOKEN:-}
+      TELEGRAM_CHAT_IDS: ${TELEGRAM_CHAT_IDS:-}
+      # Shared secret for the internal /bot routes the Telegram bot calls. Empty
+      # makes the bot's buttons get rejected, which is the safe default.
+      BOT_INTERNAL_TOKEN: ${BOT_INTERNAL_TOKEN:-}
+      BOT_TOKEN_HEADER: ${BOT_TOKEN_HEADER:-X-Bot-Token}
+      REVALIDATE_URL: ${REVALIDATE_URL:-}
+      REVALIDATE_SECRET: ${REVALIDATE_SECRET:-}
+      LOG_LEVEL: ${LOG_LEVEL:-info}
+    ports:
+      - "${API_PORT:-8080}:8080"
+    volumes:
+      # Uploaded files outlive the container. In production this is where an
+      # object-store driver would replace the bind mount.
+      - uploads:/data/uploads
+    healthcheck:
+      # Distroless has no shell or curl, so the check calls the binary's own
+      # readiness path through Go rather than a shell utility.
+      test: ["CMD", "/app/api", "-health-check"]
+      interval: 15s
+      timeout: 5s
+      retries: 3
+      start_period: 10s
+
+  # The Telegram bot: drains the notification outbox and answers the buttons
+  # on order cards. It reuses the API image with entrypoint overridden, so a
+  # single build produces both processes.
+  bot:
+    build:
+      context: ./backend
+    restart: unless-stopped
+    depends_on:
+      postgres:
+        condition: service_healthy
+      # Like the API: the outbox table arrives with the migrations, and a bot
+      # that starts first spends its opening poll logging "relation
+      # notification_outbox does not exist".
+      migrate:
+        condition: service_completed_successfully
+    entrypoint: ["/app/bot"]
+    environment:
+      APP_ENV: ${APP_ENV:-development}
+      DATABASE_URL: postgres://${POSTGRES_USER:-gulder}:${POSTGRES_PASSWORD:-gulder}@postgres:5432/${POSTGRES_DB:-gulder}?sslmode=disable
+      # config.Load is shared with the API and demands this even though the
+      # bot never signs or verifies a token.
+      JWT_SECRET: ${JWT_SECRET:?set JWT_SECRET in .env, minimum 32 characters}
+      TELEGRAM_BOT_TOKEN: ${TELEGRAM_BOT_TOKEN:-}
+      BOT_API_URL: ${BOT_API_URL:-http://api:8080/api/v1}
+      BOT_INTERNAL_TOKEN: ${BOT_INTERNAL_TOKEN:-}
+      BOT_TOKEN_HEADER: ${BOT_TOKEN_HEADER:-X-Bot-Token}
+      BOT_POLL_TIMEOUT: ${BOT_POLL_TIMEOUT:-30s}
+      BOT_OUTBOX_INTERVAL: ${BOT_OUTBOX_INTERVAL:-5s}
+      BOT_MAX_ATTEMPTS: ${BOT_MAX_ATTEMPTS:-10}
+      BOT_BACKOFF: ${BOT_BACKOFF:-30s}
+      LOG_LEVEL: ${LOG_LEVEL:-info}
+
+  web:
+    build:
+      context: ./frontend
+      args:
+        # Baked in at build time: Next.js inlines NEXT_PUBLIC_* into the
+        # client bundle, so it cannot be supplied at runtime.
+        NEXT_PUBLIC_API_URL: ${NEXT_PUBLIC_API_URL:-http://localhost:8080/api/v1}
+
+        # For networks that inspect TLS and break registry and font downloads
+        # inside the build. Both default to the secure behaviour; see the notes
+        # in frontend/Dockerfile.
+        NPM_CA_CERT: ${NPM_CA_CERT:-}
+        NPM_STRICT_SSL: ${NPM_STRICT_SSL:-true}
+    restart: unless-stopped
+    depends_on:
+      - api
+    environment:
+      NODE_ENV: production
+      # Server components call the API over the internal network, which skips
+      # a round trip out to the host.
+      API_INTERNAL_URL: http://api:8080/api/v1
+      NEXT_PUBLIC_API_URL: ${NEXT_PUBLIC_API_URL:-http://localhost:8080/api/v1}
+      # The revalidate webhook key. It must match what the api service sends,
+      # or the panel rejects the purge.
+      REVALIDATE_SECRET: ${REVALIDATE_SECRET:-}
+    ports:
+      - "${WEB_PORT:-3001}:3000"
+
+volumes:
+  postgres-data:
+  uploads:

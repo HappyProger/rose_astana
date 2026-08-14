@@ -1,0 +1,75 @@
+# ========================
+# Frontend
+# ========================
+
+/frontend/node_modules
+/frontend/.next
+/frontend/out
+/frontend/build
+/frontend/coverage
+/frontend/.vercel
+/frontend/.env*
+/frontend/next-env.d.ts
+/frontend/*.tsbuildinfo
+
+# ========================
+# Backend
+# ========================
+
+/backend/.env
+/backend/bin
+/backend/tmp
+/backend/coverage.out
+
+# ========================
+# Package managers
+# ========================
+
+/frontend/.pnp
+/frontend/.pnp.*
+/frontend/.yarn/*
+!/frontend/.yarn/patches
+!/frontend/.yarn/plugins
+!/frontend/.yarn/releases
+!/frontend/.yarn/versions
+
+# ========================
+# Logs
+# ========================
+
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+.pnpm-debug.log*
+*.log
+
+# ========================
+# IDE
+# ========================
+
+.vscode/
+.idea/
+
+# ========================
+# OS
+# ========================
+
+.DS_Store
+Thumbs.db
+
+# ========================
+# Secrets
+# ========================
+
+# docker compose reads this one for JWT_SECRET and the database password.
+# It sits at the repository root, which the per-directory rules above do not
+# cover — without this line it would be committed.
+/.env
+
+*.pem
+
+# The root CA of an intercepting gateway, dropped next to a Dockerfile so the
+# build can verify TLS on a network that re-signs it. Machine-specific and not
+# a secret, but it is local setup rather than something the repository asserts
+# every developer should trust.
+corporate-ca.crt

@@ -1,0 +1,21 @@
+# Anything not needed to compile the binary is excluded, which keeps the build
+# context small and stops local secrets from ever entering an image layer.
+
+.env
+.env.*
+!.env.example
+
+tmp/
+tmp-uploads/
+uploads/
+bin/
+coverage.out
+
+# Generated at build time, never copied from the host.
+docs/swagger.json
+docs/swagger.yaml
+docs/docs.go
+
+Dockerfile
+.dockerignore
+README.md

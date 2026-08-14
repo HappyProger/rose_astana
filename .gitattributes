@@ -1,0 +1,30 @@
+# Line endings are LF everywhere, in the repository and in the working tree.
+#
+# Without this, core.autocrlf=true on a Windows checkout rewrites every file to
+# CRLF, and three things break at once:
+#
+#   * gofmt reports every Go file as unformatted, failing the CI lint stage
+#   * shell heredocs inside the Dockerfiles fail with a syntax error, because
+#     /bin/sh reads the trailing \r as part of the command
+#   * .sh scripts copied into a Linux image refuse to run
+#
+# eol=lf is deliberate rather than plain `text=auto`: it overrides autocrlf for
+# the working tree too, so what a developer edits is what a container runs.
+* text=auto eol=lf
+
+# Binary files must never be touched by line-ending conversion.
+*.png binary
+*.jpg binary
+*.jpeg binary
+*.webp binary
+*.avif binary
+*.gif binary
+*.ico binary
+*.woff binary
+*.woff2 binary
+*.pdf binary
+
+# Generated: collapse it in diffs and exclude it from language statistics, but
+# keep it reviewable when someone does want to look.
+backend/internal/common/database/db/** linguist-generated=true
+frontend/pnpm-lock.yaml linguist-generated=true -diff

@@ -1,0 +1,3 @@
+DROP TABLE IF EXISTS order_items;
+DROP TABLE IF EXISTS orders;
+DROP SEQUENCE IF EXISTS orders_number_seq;

@@ -1,0 +1,18 @@
+# pnpm requires an explicit decision for every dependency that wants to run a
+# postinstall script, so a compromised package cannot execute code on install
+# just by being pulled in transitively.
+allowBuilds:
+  # Next.js bundles its own SWC binary; this standalone copy arrives as a
+  # transitive dependency and its native build is not used.
+  '@swc/core': false
+
+  # Optional native file watcher for dev tooling. Node's own watcher is the
+  # fallback and is sufficient here.
+  '@parcel/watcher': false
+
+  # Sharp does the production image optimisation. This site is mostly
+  # photography, so the difference between sharp and the WASM fallback is
+  # visible in both build time and output size — worth the native build.
+  sharp: true
+
+  'unrs-resolver': false
